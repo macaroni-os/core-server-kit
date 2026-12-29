@@ -25,10 +25,10 @@ CDEPEND="app-crypt/gpgme:=
 BDEPEND="virtual/pkgconfig
 "
 RDEPEND="${CDEPEND}
+	app-emulation/containers-common
 	app-emulation/aardvark-dns
 	app-emulation/catatonit
 	app-emulation/conmon
-	app-emulation/containers-shortnames
 	app-emulation/crun
 	app-emulation/fuse-overlayfs
 	app-emulation/netavark
@@ -43,27 +43,30 @@ DEPEND="${CDEPEND}
 post_src_unpack() {
 	mv podman-container-tools-podman-* ${S}
 }
-
-
 src_prepare() {
 	go-module_src_prepare
-	 local file
+
+	local file
 	for file in apparmor_tag btrfs_installed_tag sqlite_tag systemd_tag; do
-	  [[ -f hack/${file}.sh ]] || die "Missing hack/${file}.sh"
+		[[ -f hack/${file}.sh ]] || die "Missing hack/${file}.sh"
 	done
-	 cat > hack/apparmor_tag.sh <<-EOF || die
+
+	cat > hack/apparmor_tag.sh <<-EOF || die
 	#!/usr/bin/env bash
 	$(usex apparmor "echo apparmor" echo)
 	EOF
-	 cat > hack/btrfs_installed_tag.sh <<-EOF || die
+
+	cat > hack/btrfs_installed_tag.sh <<-EOF || die
 	#!/usr/bin/env bash
 	$(usex btrfs echo 'echo exclude_graphdriver_btrfs')
 	EOF
-	 cat > hack/sqlite_tag.sh <<-EOF || die
+
+	cat > hack/sqlite_tag.sh <<-EOF || die
 	#!/usr/bin/env bash
 	echo libsqlite3
 	EOF
-	 cat > hack/systemd_tag.sh <<-EOF || die
+
+	cat > hack/systemd_tag.sh <<-EOF || die
 	#!/usr/bin/env bash
 	$(usex systemd "echo systemd" echo)
 	EOF
@@ -77,40 +80,31 @@ src_compile() {
 }
 src_install() {
 	emake DESTDIR="${D}" PREFIX="/usr" ETCDIR="/etc" SELINUXOPT= \
-	  install.bin install.remote install.man install.completions
-	 newconfd "${FILESDIR}"/podman.confd podman
+		install.bin install.remote install.man install.completions
+
+	newconfd "${FILESDIR}"/podman.confd podman
 	if use systemd ; then
-	  systemd_dounit "${FILESDIR}"/podman.service "${FILESDIR}"/podman.socket
+		systemd_dounit "${FILESDIR}"/podman.service "${FILESDIR}"/podman.socket
 	else
-	  newinitd "${FILESDIR}"/podman.initd podman
-	  newconfd "${FILESDIR}"/podman-restart.confd podman-restart
-	  newinitd "${FILESDIR}"/podman-restart.initd podman-restart
-	  newconfd "${FILESDIR}"/podman-clean-transient.confd podman-clean-transient
-	  newinitd "${FILESDIR}"/podman-clean-transient.initd podman-clean-transient
+		newinitd "${FILESDIR}"/podman.initd podman
+		newconfd "${FILESDIR}"/podman-restart.confd podman-restart
+		newinitd "${FILESDIR}"/podman-restart.initd podman-restart
+		newconfd "${FILESDIR}"/podman-clean-transient.confd podman-clean-transient
+		newinitd "${FILESDIR}"/podman-clean-transient.initd podman-clean-transient
 	fi
-	 if use cron ; then
-	  exeinto /etc/cron.daily
-	  newexe "${FILESDIR}"/podman-auto-update.cron podman-auto-update
+
+	if use cron ; then
+		exeinto /etc/cron.daily
+		newexe "${FILESDIR}"/podman-auto-update.cron podman-auto-update
 	fi
-	 insinto /etc/logrotate.d
+
+	insinto /etc/logrotate.d
 	newins "${FILESDIR}"/podman.logrotate podman
-	 # /etc/containers configuration shared with the helper binaries.
-	# The OCI runtime defaults to runc, the runtime shipped by the kit.
-	insinto /usr/share/containers
-	doins "${FILESDIR}"/registries.conf "${FILESDIR}"/policy.json
-	newins vendor/go.podman.io/common/pkg/config/containers.conf containers.conf
-	newins vendor/go.podman.io/storage/storage.conf storage.conf
-	newins vendor/go.podman.io/common/pkg/seccomp/seccomp.json seccomp.json
-	newins vendor/go.podman.io/common/pkg/subscriptions/mounts.conf mounts.conf
-	 keepdir /etc/containers/certs.d
-	keepdir /etc/containers/oci/hooks.d
-	keepdir /etc/containers/networks
+
 	keepdir /etc/containers/systemd
-	keepdir /etc/containers/registries.conf.d
-	keepdir /etc/containers/registries.d
-	keepdir /var/lib/containers/sigstore
 	keepdir /usr/share/containers/systemd
-	 dodoc README.md
+
+	dodoc README.md
 }
 pkg_postinst() {
 	elog "Podman uses crun as the default OCI runtime."
@@ -118,7 +112,6 @@ pkg_postinst() {
 	elog
 	elog "Rootless containers require subuid(5)/subgid(5) mappings for the user."
 }
-
 
 
 # vim: filetype=ebuild
